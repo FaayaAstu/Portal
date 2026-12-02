@@ -218,12 +218,9 @@ public class MainActivity extends FlutterActivity {
         tvRemoteController = new TvRemoteController(getApplicationContext());
         new MethodChannel(messenger, TV_REMOTE_METHOD_CHANNEL).setMethodCallHandler((call, result) -> {
             switch (call.method) {
-                case "start" -> {
-                    tvRemoteController.start();
-                    result.success(null);
-                }
-                case "stop" -> {
-                    tvRemoteController.stop();
+                case "setEnabled" -> {
+                    Boolean enabled = call.arguments();
+                    tvRemoteController.setEnabled(Boolean.TRUE.equals(enabled));
                     result.success(null);
                 }
                 case "isRunning" -> result.success(tvRemoteController.isRunning());
@@ -269,6 +266,22 @@ public class MainActivity extends FlutterActivity {
                     }
                 }
         );
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (tvRemoteController != null) {
+            tvRemoteController.setForeground(true);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (tvRemoteController != null) {
+            tvRemoteController.setForeground(false);
+        }
     }
 
     private List<Map<String, Serializable>> getApplications() {
