@@ -62,7 +62,11 @@ class MdnsPublisher(private val context: Context) {
 
     private fun buildServiceInfo(port: Int, attributes: Map<String, String>): NsdServiceInfo =
         NsdServiceInfo().apply {
-            serviceName = attributes[MdnsTxtKeys.DEVICE_NAME]?.takeIf { it.isNotBlank() } ?: "Faaya TV"
+            val base = attributes[MdnsTxtKeys.DEVICE_NAME]?.takeIf { it.isNotBlank() } ?: "Faaya TV"
+            // The content/kiosk app advertises the same service type with its
+            // own DEVICE_NAME, so prefix Portal's on the wire to stay distinct
+            // even during brief overlap. Settings UI keeps the raw name.
+            serviceName = "Portal · $base"
             serviceType = "$FAAYA_TV_MDNS_SERVICE_TYPE."
             this.port = port
             attributes.forEach { (key, value) ->
