@@ -42,6 +42,15 @@ class TvRemoteController(private val context: Context) : EventChannel.StreamHand
     @Volatile
     private var running: Boolean = false
 
+    @Volatile
+    private var foreground: Boolean = false
+
+    private var userEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_ENABLED, value).apply()
+        }
+
     val deviceId: String
         get() = prefs.getString(KEY_DEVICE_ID, null) ?: run {
             val fresh = UUID.randomUUID().toString()
@@ -65,9 +74,37 @@ class TvRemoteController(private val context: Context) : EventChannel.StreamHand
         "deviceName" to deviceName,
         "port" to PORT,
         "running" to running,
+        "enabled" to userEnabled,
     )
 
-    fun start() {
+    // User toggle from Dart. Persists the preference and reconciles against
+    // foreground state.
+    @Synchronized
+    fun setEnabled(value: Boolean) {
+        userEnabled = value
+        reconcile()
+    }
+
+    // Activity lifecycle hook. When the launcher is backgrounded (because the
+    // kiosk/content app took over), stop the server so its mDNS record doesn't
+    // collide with the foregrounded app's own TV-remote service.
+    @Synchronized
+    fun setForeground(value: Boolean) {
+        foreground = value
+        reconcile()
+    }
+
+    @Synchronized
+    private fun reconcile() {
+        val shouldRun = userEnabled && foreground
+        if (shouldRun && !running) {
+            startInternal()
+        } else if (!shouldRun && running) {
+            stopInternal()
+        }
+    }
+
+    private fun startInternal() {
         if (running) return
         running = true
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -110,7 +147,7 @@ class TvRemoteController(private val context: Context) : EventChannel.StreamHand
         }
     }
 
-    fun stop() {
+    private fun stopInternal() {
         if (!running) return
         running = false
         heartbeatJob?.cancel()
@@ -176,6 +213,7 @@ class TvRemoteController(private val context: Context) : EventChannel.StreamHand
         private const val PREFS_NAME = "flauncher_tv_remote"
         private const val KEY_DEVICE_ID = "deviceId"
         private const val KEY_DEVICE_NAME = "deviceName"
+        private const val KEY_ENABLED = "enabled"
         private const val PORT = 8080
         private const val HEARTBEAT_INTERVAL_MS = 7_000L
     }

@@ -39,10 +39,8 @@ class TvRemoteService extends ChangeNotifier {
       _onNativeEvent,
       onError: (Object e) => debugPrint('tv_remote stream error: $e'),
     );
+    await _setEnabledNative(_enabled);
     await _refreshInfo();
-    if (_enabled) {
-      await _startNative();
-    }
   }
 
   void _onNativeEvent(dynamic payload) {
@@ -69,21 +67,12 @@ class TvRemoteService extends ChangeNotifier {
     }
   }
 
-  Future<void> _startNative() async {
+  Future<void> _setEnabledNative(bool value) async {
     try {
-      await _method.invokeMethod('start');
+      await _method.invokeMethod('setEnabled', value);
       await _refreshInfo();
     } catch (e) {
-      debugPrint('tv_remote start failed: $e');
-    }
-  }
-
-  Future<void> _stopNative() async {
-    try {
-      await _method.invokeMethod('stop');
-      await _refreshInfo();
-    } catch (e) {
-      debugPrint('tv_remote stop failed: $e');
+      debugPrint('tv_remote setEnabled failed: $e');
     }
   }
 
@@ -91,11 +80,7 @@ class TvRemoteService extends ChangeNotifier {
     if (_enabled == value) return;
     _enabled = value;
     await _prefs.setBool(_enabledKey, value);
-    if (value) {
-      await _startNative();
-    } else {
-      await _stopNative();
-    }
+    await _setEnabledNative(value);
     notifyListeners();
   }
 
